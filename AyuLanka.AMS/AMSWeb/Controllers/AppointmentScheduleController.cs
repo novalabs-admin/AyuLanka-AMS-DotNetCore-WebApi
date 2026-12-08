@@ -289,6 +289,17 @@ namespace AyuLanka.AMS.AMSWeb.Controllers
             return Ok(result);
         }
 
+        [HttpGet("dailypatientcounts")]
+        public async Task<ActionResult<IEnumerable<DailyPatientCountDto>>> GetDailyPatientCounts(
+            [FromQuery] DateTime startDate, [FromQuery] DateTime endDate, [FromQuery] string companyCode)
+        {
+            if (startDate == default || endDate == default) return BadRequest("Start date and end date are required.");
+            if (startDate > endDate) return BadRequest("Start date must be before end date.");
+            if (string.IsNullOrWhiteSpace(companyCode)) return BadRequest("Company code is required.");
+
+            return Ok(await _appointmentScheduleService.GetDailyPatientCountsAsync(startDate, endDate, companyCode));
+        }
+
         [HttpGet("appointmentreport")]
         public async Task<ActionResult<IEnumerable<AppointmentReportDto>>> GetAppointmentReport(
             [FromQuery] DateTime startDate, [FromQuery] DateTime endDate, [FromQuery] int? companyId = null)

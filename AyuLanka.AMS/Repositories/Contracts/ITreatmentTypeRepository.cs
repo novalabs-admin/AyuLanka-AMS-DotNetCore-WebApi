@@ -6,5 +6,10 @@ namespace AyuLanka.AMS.Repositories.Contracts
     {
         Task<IEnumerable<TreatmentType>> GetAllTreatmentTypesAsync();
         Task<IEnumerable<TreatmentType>> GetAllTreatmentTypesByLocationAsync(int locationId);
+        Task<IEnumerable<TreatmentType>> GetAllIncludingInactiveAsync();
+        Task<TreatmentType?> GetTreatmentTypeByIdAsync(int id);
+        Task<TreatmentType> AddTreatmentTypeAsync(TreatmentType treatmentType);
+        Task<TreatmentType> UpdateTreatmentTypeAsync(TreatmentType treatmentType);
+        Task<bool> ShortCodeExistsAsync(string shortCode, int? excludeId = null);
     }
 }
