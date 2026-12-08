@@ -562,6 +562,11 @@ namespace AyuLanka.AMS.BusinessSevices
             return await _appointmentScheduleRepository.GetEmployeesByAppointmentIdsAsync(appointmentIds);
         }
 
+        public async Task<IEnumerable<DailyPatientCountDto>> GetDailyPatientCountsAsync(DateTime startDate, DateTime endDate, string companyCode)
+        {
+            return await _appointmentScheduleRepository.GetDailyPatientCountsAsync(startDate, endDate, companyCode);
+        }
+
         public async Task<IEnumerable<AppointmentReportDto>> GetAppointmentReportAsync(DateTime startDate, DateTime endDate, int? companyId = null)
         {
             var rows = (await _appointmentScheduleRepository.GetAppointmentReportAsync(startDate, endDate, companyId)).ToList();

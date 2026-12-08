@@ -680,6 +680,49 @@ namespace AyuLanka.AMS.Repositories
                 .ToList();
         }
 
+        public async Task<IEnumerable<DailyPatientCountDto>> GetDailyPatientCountsAsync(DateTime startDate, DateTime endDate, string companyCode)
+        {
+            const int primeCare = 1, eliteCare = 2; // Location.LocationTypeId, as the two schedulers use it
+
+            var start = startDate.Date;
+            var end = endDate.Date.AddDays(1);
+
+            var issuedVisits = await _context.AppointmentSchedules.AsNoTracking()
+                .Where(a => a.ScheduleDate >= start && a.ScheduleDate < end)
+                .Where(a => a.IsDeleted != true && a.ChitNo != null)
+                .Where(a => a.Company != null && a.Company.CompanyCode == companyCode)
+                .Select(a => new
+                {
+                    a.ScheduleDate,
+                    a.CustomerId,
+                    a.ContactNo,
+                    LocationTypeId = a.Location != null ? a.Location.LocationTypeId : null
+                })
+                .ToListAsync();
+
+            // Distinct patients per day (CustomerId, or ContactNo for old rows without one), counted in memory
+            return issuedVisits
+                .GroupBy(v => v.ScheduleDate.Date)
+                .OrderBy(day => day.Key)
+                .Select(day =>
+                {
+                    int Patients(int? locationTypeId = null) => day
+                        .Where(v => locationTypeId == null || v.LocationTypeId == locationTypeId)
+                        .Select(v => v.CustomerId != null ? $"c{v.CustomerId}" : $"p{v.ContactNo}")
+                        .Distinct()
+                        .Count();
+
+                    return new DailyPatientCountDto
+                    {
+                        Date = day.Key,
+                        TotalPatients = Patients(),
+                        PrimeCarePatients = Patients(primeCare),
+                        EliteCarePatients = Patients(eliteCare)
+                    };
+                })
+                .ToList();
+        }
+
         public async Task<IEnumerable<AppointmentReportDto>> GetUnlinkedAppointmentsAsync(DateTime startDate, DateTime endDate, int? companyId = null)
         {
             var start = startDate.Date;
