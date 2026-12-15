@@ -26,6 +26,7 @@ builder.Services.AddControllers()
         options.JsonSerializerOptions.ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
         options.JsonSerializerOptions.WriteIndented = true;
         options.JsonSerializerOptions.Converters.Add(new AyuLanka.AMS.AMSWeb.Converters.TimeSpanJsonConverter());
+        options.JsonSerializerOptions.Converters.Add(new AyuLanka.AMS.AMSWeb.Converters.NullableTimeSpanJsonConverter());
     });
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>

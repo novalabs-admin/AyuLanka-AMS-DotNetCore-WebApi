@@ -4,6 +4,7 @@ using AyuLanka.AMS.BusinessSevices;
 using AyuLanka.AMS.BusinessSevices.Contracts;
 using AyuLanka.AMS.DataModels;
 using Microsoft.AspNetCore.Mvc;
+using System.ComponentModel.DataAnnotations;
 
 namespace AyuLanka.AMS.AMSWeb.Controllers
 {
@@ -252,6 +253,10 @@ namespace AyuLanka.AMS.AMSWeb.Controllers
                 }
 
                 return CreatedAtAction(nameof(GetAppointmentScheduleById), new { id = createdAppointmentSchedule.Id }, createdAppointmentSchedule);
+            }
+            catch (ValidationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
             }
             catch (InvalidOperationException ex)
             {
