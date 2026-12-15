@@ -32,4 +32,24 @@ namespace AyuLanka.AMS.AMSWeb.Converters
             writer.WriteStringValue(value.ToString(@"hh\:mm\:ss"));
         }
     }
+
+    /// <summary>
+    /// For optional times (actual start/end): an empty string means "no time". Without this the converter above
+    /// is used and saves an empty value as 00:00:00.
+    /// </summary>
+    public class NullableTimeSpanJsonConverter : JsonConverter<TimeSpan?>
+    {
+        private static readonly TimeSpanJsonConverter Inner = new();
+
+        public override TimeSpan? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            return string.IsNullOrWhiteSpace(reader.GetString()) ? null : Inner.Read(ref reader, typeof(TimeSpan), options);
+        }
+
+        public override void Write(Utf8JsonWriter writer, TimeSpan? value, JsonSerializerOptions options)
+        {
+            if (value.HasValue) Inner.Write(writer, value.Value, options);
+            else writer.WriteNullValue();
+        }
+    }
 }

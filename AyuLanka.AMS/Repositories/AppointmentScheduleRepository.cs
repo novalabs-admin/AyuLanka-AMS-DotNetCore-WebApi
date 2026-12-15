@@ -200,6 +200,7 @@ namespace AyuLanka.AMS.Repositories
                         .Include(a => a.AppointmentTreatments)
                             .ThenInclude(at => at.TreatmentType)
                         .Include(a => a.Employee)
+                        .Include(a => a.SecondaryEmployee)
                         .Where(a => a.ScheduleDate >= startDate.Date && a.ScheduleDate < endDate.Date.AddDays(1))
                         .Where(a => a.IsDeleted != true)
                         .Where(a => a.Location != null)

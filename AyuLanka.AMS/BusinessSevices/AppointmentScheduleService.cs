@@ -7,6 +7,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using System.ComponentModel.DataAnnotations;
 using System.Data;
 using System.Net.Http.Json;
 using System.Text;
@@ -282,6 +283,28 @@ namespace AyuLanka.AMS.BusinessSevices
         //}
 
 
+        // Clinic working hours (the schedulers' time axis). Only new or changed times are checked, so an old
+        // record with a bad value can still be saved or moved without first correcting it.
+        private static void EnsureTimesWithinWorkingHours(AppointmentScheduleRequestModel request, AppointmentSchedule? existing)
+        {
+            var dayStart = new TimeSpan(7, 0, 0);
+            var dayEnd = new TimeSpan(23, 0, 0);
+
+            void Check(string label, TimeSpan? value, TimeSpan? current)
+            {
+                if (value.HasValue && value != current && (value < dayStart || value > dayEnd))
+                    throw new ValidationException(
+                        $"{label} {DateTime.Today.Add(value.Value):h:mm tt} is outside working hours (7:00 AM - 11:00 PM).");
+            }
+
+            Check("Start time", request.FromTime, existing?.FromTime);
+            Check("End time", request.ToTime, existing?.ToTime);
+            Check("Actual start time", request.ActualFromTime, existing?.ActualFromTime);
+            Check("Actual end time", request.ActualToTime, existing?.ActualToTime);
+            Check("Second actual start time", request.ActualFromTimeSecond, existing?.ActualFromTimeSecond);
+            Check("Second actual end time", request.ActualToTimeSecond, existing?.ActualToTimeSecond);
+        }
+
         public async Task<AppointmentSchedule> AddAppointmentScheduleAsync(AppointmentScheduleRequestModel appointmentScheduleRequestModel)
         {
             using (var scope = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
@@ -295,6 +318,11 @@ namespace AyuLanka.AMS.BusinessSevices
                 {
                     throw new InvalidOperationException("A token number is required to create a next appointment.");
                 }
+
+                EnsureTimesWithinWorkingHours(appointmentScheduleRequestModel,
+                    appointmentScheduleRequestModel.Id == 0
+                        ? null
+                        : await _appointmentScheduleRepository.GetAppointmentScheduleByIdAsync(appointmentScheduleRequestModel.Id));
 
                 if (appointmentScheduleRequestModel.TokenNo.HasValue)
                 {
