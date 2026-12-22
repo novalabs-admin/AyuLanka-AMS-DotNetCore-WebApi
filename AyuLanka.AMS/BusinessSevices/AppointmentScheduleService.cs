@@ -366,14 +366,22 @@ namespace AyuLanka.AMS.BusinessSevices
                 }
             }
 
-            // Prime Care (area 1) is always saved to its waiting room, which is meant to be shared
-            if (request.LocationId > 0 && request.MainTreatmentArea != 1)
+            // "Doctor Room Waiting" and "Elite Care Waiting" are shared waiting areas (also used as the
+            // default location when none is chosen, see AddAppointmentScheduleAsync), not exclusive rooms,
+            // so they're exempt here regardless of which scheduler booked them or whether it set
+            // MainTreatmentArea (the three scheduler edit modals never do, only Token Generate does).
+            if (request.LocationId > 0)
             {
-                var taken = await _appointmentScheduleRepository.GetLocationClashAsync(
-                    request.LocationId.Value, date, request.FromTime, request.ToTime);
-                if (taken != null)
-                    warnings.Add($"{taken.Location?.Name ?? "The selected room"} is already in use from " +
-                        $"{Clock(taken.FromTime)} to {Clock(taken.ToTime)}.");
+                var location = await _locationRepository.GetLocationByLocationIdAsync(request.LocationId.Value);
+                var isSharedWaitingArea = location.Name == "Doctor Room Waiting" || location.Name == "Elite Care Waiting";
+                if (!isSharedWaitingArea)
+                {
+                    var taken = await _appointmentScheduleRepository.GetLocationClashAsync(
+                        request.LocationId.Value, date, request.FromTime, request.ToTime);
+                    if (taken != null)
+                        warnings.Add($"{taken.Location?.Name ?? "The selected room"} is already in use from " +
+                            $"{Clock(taken.FromTime)} to {Clock(taken.ToTime)}.");
+                }
             }
 
             if (warnings.Count > 0)

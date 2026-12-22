@@ -623,7 +623,8 @@ namespace AyuLanka.AMS.Repositories
                 .AnyAsync(l => l.EmployeeId == employeeId && l.FromDate.Date <= date.Date && l.ToDate.Date >= date.Date);
         }
 
-        // Live bookings on that day whose booked time overlaps the slot. Slots that only touch do not.
+        // Live bookings on that day whose booked time overlaps the slot. A booking that only touches it
+        // (ends exactly when the slot starts, or starts exactly when it ends) counts as a clash too.
         private IQueryable<AppointmentSchedule> BookingsOverlapping(DateTime scheduleDate, TimeSpan fromTime, TimeSpan toTime)
         {
             var dayStart = scheduleDate.Date;
@@ -633,7 +634,7 @@ namespace AyuLanka.AMS.Repositories
 
             return _context.AppointmentSchedules
                 .Where(a => a.ScheduleDate >= dayStart && a.ScheduleDate < dayEnd && a.IsDeleted != true)
-                .Where(a => a.FromTime < slotEnd && (a.ToTime > fromTime || a.FromTime >= fromTime))
+                .Where(a => a.FromTime <= slotEnd && a.ToTime >= fromTime)
                 .OrderBy(a => a.FromTime)
                 .AsNoTracking();
         }
