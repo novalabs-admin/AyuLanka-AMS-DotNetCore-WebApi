@@ -586,6 +586,57 @@ namespace AyuLanka.AMS.Repositories
                 (excludeAppointmentId == null || a.Id != excludeAppointmentId));
         }
 
+        // The first booking that already has this employee (primary or secondary) during the slot, in any
+        // location or company.
+        public async Task<AppointmentSchedule?> GetEmployeeClashAsync(int employeeId, DateTime scheduleDate, TimeSpan fromTime, TimeSpan toTime)
+        {
+            return await BookingsOverlapping(scheduleDate, fromTime, toTime)
+                .Include(a => a.Employee)
+                .Include(a => a.SecondaryEmployee)
+                .Where(a => a.EmployeeId == employeeId || a.SecondaryEmployeeId == employeeId)
+                .FirstOrDefaultAsync();
+        }
+
+        public async Task<AppointmentSchedule?> GetLocationClashAsync(int locationId, DateTime scheduleDate, TimeSpan fromTime, TimeSpan toTime)
+        {
+            return await BookingsOverlapping(scheduleDate, fromTime, toTime)
+                .Include(a => a.Location)
+                .Where(a => a.LocationId == locationId)
+                .FirstOrDefaultAsync();
+        }
+
+        public async Task<List<StaffRoster>> GetApprovedRosterForDayAsync(int employeeId, DateTime date)
+        {
+            return await _context.StaffRosters
+                .Include(r => r.ShiftMaster)
+                .Where(r => r.EmployeeId == employeeId && r.DayOffDate.Date == date.Date
+                            && r.StaffRosterMaster.IsApproved == true)
+                .AsNoTracking()
+                .ToListAsync();
+        }
+
+        public async Task<bool> HasLeaveOnDayAsync(int employeeId, DateTime date)
+        {
+            // leave approval is not used (every row is unapproved), so any leave record counts
+            return await _context.StaffLeaves
+                .AnyAsync(l => l.EmployeeId == employeeId && l.FromDate.Date <= date.Date && l.ToDate.Date >= date.Date);
+        }
+
+        // Live bookings on that day whose booked time overlaps the slot. Slots that only touch do not.
+        private IQueryable<AppointmentSchedule> BookingsOverlapping(DateTime scheduleDate, TimeSpan fromTime, TimeSpan toTime)
+        {
+            var dayStart = scheduleDate.Date;
+            var dayEnd = dayStart.AddDays(1);
+            // a zero-length booking still needs the employee at its start
+            var slotEnd = toTime > fromTime ? toTime : fromTime.Add(TimeSpan.FromMinutes(1));
+
+            return _context.AppointmentSchedules
+                .Where(a => a.ScheduleDate >= dayStart && a.ScheduleDate < dayEnd && a.IsDeleted != true)
+                .Where(a => a.FromTime < slotEnd && (a.ToTime > fromTime || a.FromTime >= fromTime))
+                .OrderBy(a => a.FromTime)
+                .AsNoTracking();
+        }
+
         public async Task<List<EmployeeForAppointmentDto>> GetEmployeesByAppointmentIdsAsync(List<int> appointmentIds)
         {
             return await _context.AppointmentSchedules

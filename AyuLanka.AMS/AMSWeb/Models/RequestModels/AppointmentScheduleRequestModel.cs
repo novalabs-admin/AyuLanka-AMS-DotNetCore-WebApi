@@ -31,6 +31,8 @@ namespace AyuLanka.AMS.AMSWeb.Models.RequestModels
         public int? ParentAppointmentScheduleId { get; set; }
         public int CompanyId { get; set; }
         public int? DoctorSessionId { get; set; }
+        // set once the user has read the booking warnings and chosen to save anyway
+        public bool IgnoreWarnings { get; set; }
 
         public IEnumerable<AppoinmentTreatmentRequestModel> appoinmentTreatments { get; set; }
     }

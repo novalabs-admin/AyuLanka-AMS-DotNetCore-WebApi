@@ -27,6 +27,10 @@ namespace AyuLanka.AMS.Repositories.Contracts
         Task<int> GetMaxChitNoAsync(DateTime scheduleDate, int? companyId = null);
         Task<IEnumerable<AppointmentSchedule>> GetCustomerDetailsByIdAsync(int customerId);
         Task<bool> IsTokenExistsAsync(int tokenNo, DateTime scheduleDate, int companyId, int? doctorSessionId, int? excludeAppointmentId = null);
+        Task<AppointmentSchedule?> GetEmployeeClashAsync(int employeeId, DateTime scheduleDate, TimeSpan fromTime, TimeSpan toTime);
+        Task<AppointmentSchedule?> GetLocationClashAsync(int locationId, DateTime scheduleDate, TimeSpan fromTime, TimeSpan toTime);
+        Task<List<StaffRoster>> GetApprovedRosterForDayAsync(int employeeId, DateTime date);
+        Task<bool> HasLeaveOnDayAsync(int employeeId, DateTime date);
         Task<List<EmployeeForAppointmentDto>> GetEmployeesByAppointmentIdsAsync(List<int> appointmentIds);
         Task<IEnumerable<AppointmentSchedule>> GetByDoctorSessionIdAsync(int sessionId, int? companyId = null);
         Task<IEnumerable<AppointmentSchedule>> GetDoctorChannelingAppointmentsByDateRangeAsync(DateTime startDate, DateTime endDate, int? companyId = null);

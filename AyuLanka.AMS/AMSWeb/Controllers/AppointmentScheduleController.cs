@@ -254,9 +254,22 @@ namespace AyuLanka.AMS.AMSWeb.Controllers
 
                 return CreatedAtAction(nameof(GetAppointmentScheduleById), new { id = createdAppointmentSchedule.Id }, createdAppointmentSchedule);
             }
+            catch (BookingWarningException ex)
+            {
+                return Conflict(new { message = ex.Message, warning = true });
+            }
             catch (ValidationException ex)
             {
-                return BadRequest(new { message = ex.Message });
+                return BadRequest(new
+                {
+                    message = ex.Message,
+                    field = ex.ValidationResult?.MemberNames.FirstOrDefault()
+                });
+            }
+            catch (InvalidOperationException ex) when (ex.InnerException != null)
+            {
+                // a database failure wrapped by EF, typically two bookings saved at the same moment
+                return BadRequest(new { message = "The booking could not be saved just now. Please try again." });
             }
             catch (InvalidOperationException ex)
             {
