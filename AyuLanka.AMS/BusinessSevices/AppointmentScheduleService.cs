@@ -17,6 +17,12 @@ using static Microsoft.Extensions.Logging.EventSource.LoggingEventSource;
 
 namespace AyuLanka.AMS.BusinessSevices
 {
+    // Something the user should confirm before the booking is saved; unlike a validation error it can be overridden.
+    public class BookingWarningException : Exception
+    {
+        public BookingWarningException(string message) : base(message) { }
+    }
+
     public class AppointmentScheduleService : IAppointmentScheduleService
     {
         private readonly IAppointmentScheduleRepository _appointmentScheduleRepository;
@@ -305,6 +311,73 @@ namespace AyuLanka.AMS.BusinessSevices
             Check("Second actual end time", request.ActualToTimeSecond, existing?.ActualToTimeSecond);
         }
 
+        private async Task EnsureEmployeeIsFreeAsync(AppointmentScheduleRequestModel request)
+        {
+            var employeeId = request.EmployeeId.GetValueOrDefault();
+            var clash = await _appointmentScheduleRepository.GetEmployeeClashAsync(
+                employeeId, request.ScheduleDate, request.FromTime, request.ToTime);
+            if (clash == null)
+                return;
+
+            var employee = clash.EmployeeId == employeeId ? clash.Employee : clash.SecondaryEmployee;
+            var message =
+                $"{employee?.CallingName?.Trim() ?? "This employee"} is already assigned from " +
+                $"{DateTime.Today.Add(clash.FromTime):h:mm tt} to {DateTime.Today.Add(clash.ToTime):h:mm tt} " +
+                $"on {request.ScheduleDate:yyyy-MM-dd}" +
+                (clash.TokenNo.HasValue ? $" (token {clash.TokenNo})" : "") +
+                ". Choose another employee or time.";
+
+            // the member name tells the screen which field to show the message under
+            throw new ValidationException(
+                new ValidationResult(message, new[] { "employeeId" }), null, request.EmployeeId);
+        }
+
+        // Leave, day off, outside the shift, or the chosen room being taken. All of it can be overridden.
+        private async Task EnsureNoBookingWarningsAsync(AppointmentScheduleRequestModel request)
+        {
+            var warnings = new List<string>();
+            var date = request.ScheduleDate.Date;
+            string Clock(TimeSpan time) => DateTime.Today.Add(time).ToString("h:mm tt");
+
+            if (request.EmployeeId > 0)
+            {
+                var employeeId = request.EmployeeId.Value;
+                var onLeave = await _appointmentScheduleRepository.HasLeaveOnDayAsync(employeeId, date);
+                var roster = await _appointmentScheduleRepository.GetApprovedRosterForDayAsync(employeeId, date);
+                var shifts = roster.Where(r => !r.IsDayOff).Select(r => r.ShiftMaster).ToList();
+                var dayOff = roster.Count > 0 && shifts.Count == 0;
+                // no approved roster for the date (not published yet) says nothing about availability
+                var outsideShift = shifts.Count > 0 && !shifts.Any(s => request.FromTime >= s.FromTime
+                    && request.ToTime <= (s.ToTime > s.FromTime ? s.ToTime : TimeSpan.FromDays(1)));
+
+                if (onLeave || dayOff || outsideShift)
+                {
+                    var name = (await _employeeRepository.GetEmployeeByIdAsync(employeeId))?.CallingName?.Trim() ?? "This employee";
+                    if (onLeave)
+                        warnings.Add($"{name} has leave on {date:yyyy-MM-dd}.");
+                    if (dayOff)
+                        warnings.Add($"{name} has a day off on {date:yyyy-MM-dd}.");
+                    if (outsideShift)
+                        warnings.Add($"{name}'s shift on {date:yyyy-MM-dd} is " +
+                            string.Join(", ", shifts.Select(s => $"{Clock(s.FromTime)} - {Clock(s.ToTime)}")) +
+                            ", and this appointment is outside it.");
+                }
+            }
+
+            // Prime Care (area 1) is always saved to its waiting room, which is meant to be shared
+            if (request.LocationId > 0 && request.MainTreatmentArea != 1)
+            {
+                var taken = await _appointmentScheduleRepository.GetLocationClashAsync(
+                    request.LocationId.Value, date, request.FromTime, request.ToTime);
+                if (taken != null)
+                    warnings.Add($"{taken.Location?.Name ?? "The selected room"} is already in use from " +
+                        $"{Clock(taken.FromTime)} to {Clock(taken.ToTime)}.");
+            }
+
+            if (warnings.Count > 0)
+                throw new BookingWarningException(string.Join(" ", warnings));
+        }
+
         public async Task<AppointmentSchedule> AddAppointmentScheduleAsync(AppointmentScheduleRequestModel appointmentScheduleRequestModel)
         {
             using (var scope = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
@@ -324,6 +397,15 @@ namespace AyuLanka.AMS.BusinessSevices
                         ? null
                         : await _appointmentScheduleRepository.GetAppointmentScheduleByIdAsync(appointmentScheduleRequestModel.Id));
 
+                // A next appointment may not double-book its employee. (The schedulers let the user override
+                // an overlap, so only new next appointments are checked.)
+                if (appointmentScheduleRequestModel.Id == 0 &&
+                    appointmentScheduleRequestModel.ParentAppointmentScheduleId != null &&
+                    appointmentScheduleRequestModel.EmployeeId > 0)
+                {
+                    await EnsureEmployeeIsFreeAsync(appointmentScheduleRequestModel);
+                }
+
                 if (appointmentScheduleRequestModel.TokenNo.HasValue)
                 {
                     var tokenExists = await _appointmentScheduleRepository.IsTokenExistsAsync(
@@ -340,6 +422,14 @@ namespace AyuLanka.AMS.BusinessSevices
                             $"Token number {appointmentScheduleRequestModel.TokenNo} already exists for the selected date."
                         );
                     }
+                }
+
+                // asked last, so the user is never asked to confirm something that is then rejected anyway
+                if (appointmentScheduleRequestModel.Id == 0 &&
+                    appointmentScheduleRequestModel.ParentAppointmentScheduleId != null &&
+                    !appointmentScheduleRequestModel.IgnoreWarnings)
+                {
+                    await EnsureNoBookingWarningsAsync(appointmentScheduleRequestModel);
                 }
 
                 if (appointmentScheduleRequestModel.Id == 0)
