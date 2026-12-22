@@ -588,12 +588,13 @@ namespace AyuLanka.AMS.Repositories
 
         // The first booking that already has this employee (primary or secondary) during the slot, in any
         // location or company.
-        public async Task<AppointmentSchedule?> GetEmployeeClashAsync(int employeeId, DateTime scheduleDate, TimeSpan fromTime, TimeSpan toTime)
+        public async Task<AppointmentSchedule?> GetEmployeeClashAsync(int employeeId, DateTime scheduleDate, TimeSpan fromTime, TimeSpan toTime, int? excludeId = null)
         {
             return await BookingsOverlapping(scheduleDate, fromTime, toTime)
                 .Include(a => a.Employee)
                 .Include(a => a.SecondaryEmployee)
                 .Where(a => a.EmployeeId == employeeId || a.SecondaryEmployeeId == employeeId)
+                .Where(a => excludeId == null || a.Id != excludeId)
                 .FirstOrDefaultAsync();
         }
 
