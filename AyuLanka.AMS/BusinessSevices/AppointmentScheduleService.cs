@@ -311,11 +311,14 @@ namespace AyuLanka.AMS.BusinessSevices
             Check("Second actual end time", request.ActualToTimeSecond, existing?.ActualToTimeSecond);
         }
 
-        private async Task EnsureEmployeeIsFreeAsync(AppointmentScheduleRequestModel request)
+        // employeeId is whichever of EmployeeId/SecondaryEmployeeId is being checked; field names which one in
+        // the thrown error, so the screen can show the message under the right dropdown.
+        private async Task EnsureEmployeeIsFreeAsync(AppointmentScheduleRequestModel request, int employeeId, string field)
         {
-            var employeeId = request.EmployeeId.GetValueOrDefault();
+            // Id == 0 is a new row, nothing to exclude; otherwise don't clash the appointment against itself
+            var excludeId = request.Id == 0 ? (int?)null : request.Id;
             var clash = await _appointmentScheduleRepository.GetEmployeeClashAsync(
-                employeeId, request.ScheduleDate, request.FromTime, request.ToTime);
+                employeeId, request.ScheduleDate, request.FromTime, request.ToTime, excludeId);
             if (clash == null)
                 return;
 
@@ -327,9 +330,8 @@ namespace AyuLanka.AMS.BusinessSevices
                 (clash.TokenNo.HasValue ? $" (token {clash.TokenNo})" : "") +
                 ". Choose another employee or time.";
 
-            // the member name tells the screen which field to show the message under
             throw new ValidationException(
-                new ValidationResult(message, new[] { "employeeId" }), null, request.EmployeeId);
+                new ValidationResult(message, new[] { field }), null, employeeId);
         }
 
         // Leave, day off, outside the shift, or the chosen room being taken. All of it can be overridden.
@@ -397,14 +399,16 @@ namespace AyuLanka.AMS.BusinessSevices
                         ? null
                         : await _appointmentScheduleRepository.GetAppointmentScheduleByIdAsync(appointmentScheduleRequestModel.Id));
 
-                // A next appointment may not double-book its employee. (The schedulers let the user override
-                // an overlap, so only new next appointments are checked.)
-                if (appointmentScheduleRequestModel.Id == 0 &&
-                    appointmentScheduleRequestModel.ParentAppointmentScheduleId != null &&
-                    appointmentScheduleRequestModel.EmployeeId > 0)
-                {
-                    await EnsureEmployeeIsFreeAsync(appointmentScheduleRequestModel);
-                }
+                // No appointment, new or edited, may double-book an employee, as primary or secondary, against
+                // any other appointment's primary or secondary. Not overridable, unlike the warnings below (which
+                // only apply to a new next appointment); the schedulers' own frontend overlap checks stay as they
+                // are too, since those also cover the room and the employee's roster/shift, which this does not.
+                if (appointmentScheduleRequestModel.EmployeeId > 0)
+                    await EnsureEmployeeIsFreeAsync(appointmentScheduleRequestModel,
+                        appointmentScheduleRequestModel.EmployeeId.Value, "employeeId");
+                if (appointmentScheduleRequestModel.SecondaryEmployeeId > 0)
+                    await EnsureEmployeeIsFreeAsync(appointmentScheduleRequestModel,
+                        appointmentScheduleRequestModel.SecondaryEmployeeId.Value, "secondaryEmployeeId");
 
                 if (appointmentScheduleRequestModel.TokenNo.HasValue)
                 {
