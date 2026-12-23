@@ -587,15 +587,38 @@ namespace AyuLanka.AMS.Repositories
         }
 
         // The first booking that already has this employee (primary or secondary) during the slot, in any
-        // location or company.
-        public async Task<AppointmentSchedule?> GetEmployeeClashAsync(int employeeId, DateTime scheduleDate, TimeSpan fromTime, TimeSpan toTime, int? excludeId = null)
+        // location or company. Compares each side's actual time when set (falling back to the nominal slot),
+        // so a clash is caught even when the nominal slots themselves don't overlap.
+        public async Task<AppointmentSchedule?> GetEmployeeClashAsync(int employeeId, DateTime scheduleDate, TimeSpan fromTime, TimeSpan toTime, TimeSpan? actualFromTime, TimeSpan? actualToTime, int? excludeId = null)
         {
-            return await BookingsOverlapping(scheduleDate, fromTime, toTime)
-                .Include(a => a.Employee)
-                .Include(a => a.SecondaryEmployee)
+            var dayStart = scheduleDate.Date;
+            var dayEnd = dayStart.AddDays(1);
+
+            var candidates = await _context.AppointmentSchedules
+                .Where(a => a.ScheduleDate >= dayStart && a.ScheduleDate < dayEnd && a.IsDeleted != true)
                 .Where(a => a.EmployeeId == employeeId || a.SecondaryEmployeeId == employeeId)
                 .Where(a => excludeId == null || a.Id != excludeId)
-                .FirstOrDefaultAsync();
+                .Include(a => a.Employee)
+                .Include(a => a.SecondaryEmployee)
+                .AsNoTracking()
+                .ToListAsync();
+
+            var newFrom = actualFromTime ?? fromTime;
+            var newTo = actualToTime ?? toTime;
+            if (newTo <= newFrom) newTo = newFrom.Add(TimeSpan.FromMinutes(1));
+
+            foreach (var a in candidates)
+            {
+                var isPrimary = a.EmployeeId == employeeId;
+                var existingFrom = (isPrimary ? a.ActualFromTime : a.ActualFromTimeSecond) ?? a.FromTime;
+                var existingTo = (isPrimary ? a.ActualToTime : a.ActualToTimeSecond) ?? a.ToTime;
+                if (existingTo <= existingFrom) existingTo = existingFrom.Add(TimeSpan.FromMinutes(1));
+
+                if (existingFrom <= newTo && existingTo >= newFrom)
+                    return a;
+            }
+
+            return null;
         }
 
         public async Task<AppointmentSchedule?> GetLocationClashAsync(int locationId, DateTime scheduleDate, TimeSpan fromTime, TimeSpan toTime)
