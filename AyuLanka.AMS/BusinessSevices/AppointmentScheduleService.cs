@@ -317,8 +317,13 @@ namespace AyuLanka.AMS.BusinessSevices
         {
             // Id == 0 is a new row, nothing to exclude; otherwise don't clash the appointment against itself
             var excludeId = request.Id == 0 ? (int?)null : request.Id;
+            // This employee's own actual time within the request (falling back to the nominal slot), so a
+            // clash is caught even when the nominal slots don't overlap but the real working times do.
+            var isPrimaryRole = field == "employeeId";
+            var actualFrom = isPrimaryRole ? request.ActualFromTime : request.ActualFromTimeSecond;
+            var actualTo = isPrimaryRole ? request.ActualToTime : request.ActualToTimeSecond;
             var clash = await _appointmentScheduleRepository.GetEmployeeClashAsync(
-                employeeId, request.ScheduleDate, request.FromTime, request.ToTime, excludeId);
+                employeeId, request.ScheduleDate, request.FromTime, request.ToTime, actualFrom, actualTo, excludeId);
             if (clash == null)
                 return;
 
