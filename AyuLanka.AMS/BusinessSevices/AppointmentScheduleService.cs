@@ -322,13 +322,19 @@ namespace AyuLanka.AMS.BusinessSevices
             if (clash == null)
                 return;
 
-            var employee = clash.EmployeeId == employeeId ? clash.Employee : clash.SecondaryEmployee;
+            var isPrimaryInClash = clash.EmployeeId == employeeId;
+            var employee = isPrimaryInClash ? clash.Employee : clash.SecondaryEmployee;
+            var role = isPrimaryInClash ? "Primary" : "Secondary";
+            // The employee's own actual time within the appointment (falling back to the overall
+            // slot when not set yet), not the other role's portion of a shared appointment.
+            var clashFrom = (isPrimaryInClash ? clash.ActualFromTime : clash.ActualFromTimeSecond) ?? clash.FromTime;
+            var clashTo = (isPrimaryInClash ? clash.ActualToTime : clash.ActualToTimeSecond) ?? clash.ToTime;
             var message =
                 $"{employee?.CallingName?.Trim() ?? "This employee"} is already assigned from " +
-                $"{DateTime.Today.Add(clash.FromTime):h:mm tt} to {DateTime.Today.Add(clash.ToTime):h:mm tt} " +
+                $"{DateTime.Today.Add(clashFrom):h:mm tt} to {DateTime.Today.Add(clashTo):h:mm tt} " +
                 $"on {request.ScheduleDate:yyyy-MM-dd}" +
                 (clash.TokenNo.HasValue ? $" (token {clash.TokenNo})" : "") +
-                ". Choose another employee or time.";
+                $" as {role} employee. Choose another employee or time.";
 
             throw new ValidationException(
                 new ValidationResult(message, new[] { field }), null, employeeId);
