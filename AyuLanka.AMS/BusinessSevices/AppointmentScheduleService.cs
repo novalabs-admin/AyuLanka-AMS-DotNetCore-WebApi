@@ -334,6 +334,8 @@ namespace AyuLanka.AMS.BusinessSevices
             // slot when not set yet), not the other role's portion of a shared appointment.
             var clashFrom = (isPrimaryInClash ? clash.ActualFromTime : clash.ActualFromTimeSecond) ?? clash.FromTime;
             var clashTo = (isPrimaryInClash ? clash.ActualToTime : clash.ActualToTimeSecond) ?? clash.ToTime;
+            // The nominal end can fall before an Actual start that was moved past it; show at least the start time.
+            if (clashTo < clashFrom) clashTo = clashFrom;
             var message =
                 $"{employee?.CallingName?.Trim() ?? "This employee"} is already assigned from " +
                 $"{DateTime.Today.Add(clashFrom):h:mm tt} to {DateTime.Today.Add(clashTo):h:mm tt} " +
