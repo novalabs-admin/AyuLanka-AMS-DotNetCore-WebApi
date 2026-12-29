@@ -294,10 +294,61 @@ namespace AyuLanka.AMS.AMSWeb.Controllers
         }
 
         [HttpDelete("{id}")]
-        public async Task<ActionResult> DeleteAppointmentSchedule(int id, int deletedByUserId, string remark)
+        public async Task<ActionResult> DeleteAppointmentSchedule(int id, int deletedByUserId, string remark, int contactReasonId)
         {
-            await _appointmentScheduleService.DeleteAppointmentScheduleAsync(id, deletedByUserId, remark);
-            return NoContent();
+            try
+            {
+                await _appointmentScheduleService.DeleteAppointmentScheduleAsync(id, deletedByUserId, remark, contactReasonId);
+                return NoContent();
+            }
+            catch (ValidationException ex)
+            {
+                return BadRequest(new
+                {
+                    message = ex.Message,
+                    field = ex.ValidationResult?.MemberNames.FirstOrDefault()
+                });
+            }
+        }
+
+        [HttpGet("{id}/logs")]
+        public async Task<ActionResult<IEnumerable<AppointmentLog>>> GetAppointmentLogs(int id)
+        {
+            return Ok(await _appointmentScheduleService.GetAppointmentLogsAsync(id));
+        }
+
+        [HttpPost("{id}/reschedule")]
+        public async Task<ActionResult<AppointmentSchedule>> RescheduleAppointment(int id, RescheduleAppointmentRequestModel request)
+        {
+            try
+            {
+                var rescheduledAppointment = await _appointmentScheduleService.RescheduleAppointmentAsync(id, request);
+                return CreatedAtAction(nameof(GetAppointmentScheduleById), new { id = rescheduledAppointment.Id }, rescheduledAppointment);
+            }
+            catch (BookingWarningException ex)
+            {
+                return Conflict(new { message = ex.Message, warning = true });
+            }
+            catch (ValidationException ex)
+            {
+                return BadRequest(new
+                {
+                    message = ex.Message,
+                    field = ex.ValidationResult?.MemberNames.FirstOrDefault()
+                });
+            }
+            catch (InvalidOperationException ex) when (ex.InnerException != null)
+            {
+                return BadRequest(new { message = "The reschedule could not be saved just now. Please try again." });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new
+                {
+                    message = ex.Message,
+                    field = "tokenNo"
+                });
+            }
         }
 
         [HttpPost("employees-by-appointment-ids")]

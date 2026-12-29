@@ -31,13 +31,17 @@ namespace AyuLanka.AMS.BusinessSevices
         private readonly IEmployeeRepository _employeeRepository;
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly ILogger<AppointmentScheduleService> _logger;
+        private readonly IAppoinmentTreatmentRepository _appoinmentTreatmentRepository;
+        private readonly IAppointmentLogService _appointmentLogService;
 
-        public AppointmentScheduleService(IAppointmentScheduleRepository appointmentScheduleRepository, 
+        public AppointmentScheduleService(IAppointmentScheduleRepository appointmentScheduleRepository,
             ILocationRepository locationRepository,
             IEmployeeRepository employeeRepository,
             IConfiguration configuration,
             IHttpClientFactory httpClientFactory,
-            ILogger<AppointmentScheduleService> logger)
+            ILogger<AppointmentScheduleService> logger,
+            IAppoinmentTreatmentRepository appoinmentTreatmentRepository,
+            IAppointmentLogService appointmentLogService)
         {
             _appointmentScheduleRepository = appointmentScheduleRepository;
             _locationRepository = locationRepository;
@@ -45,6 +49,8 @@ namespace AyuLanka.AMS.BusinessSevices
             _configuration = configuration;
             _httpClientFactory = httpClientFactory;
             _logger = logger;
+            _appoinmentTreatmentRepository = appoinmentTreatmentRepository;
+            _appointmentLogService = appointmentLogService;
         }
 
         public async Task<IEnumerable<AppointmentSchedule>> GetAllAppointmentSchedulesAsync(int? companyId = null)
@@ -519,10 +525,13 @@ namespace AyuLanka.AMS.BusinessSevices
                         };
 
                     appointmentResult = await _appointmentScheduleRepository.AddAppointmentScheduleAsync(newAppointment);
+
+                    await _appointmentLogService.LogAsync(appointmentResult.Id, "Created", appointmentScheduleRequestModel.EnteredBy);
                 }
                 else
                 {
                     var existingAppointment = await _appointmentScheduleRepository.GetAppointmentScheduleByIdAsync(appointmentScheduleRequestModel.Id);
+                    var hadChitNoBefore = existingAppointment.ChitNo != null;
 
                     int location_id;
                     if (appointmentScheduleRequestModel.MainTreatmentArea.HasValue)
@@ -643,6 +652,16 @@ namespace AyuLanka.AMS.BusinessSevices
                             }
                         }
                     }
+
+                    // One log row per save: most specific applicable category, never more than one.
+                    var justIssuedToken = !hadChitNoBefore && appointmentResult.ChitNo != null;
+                    var actionType = appointmentScheduleRequestModel.ContactReasonId.HasValue
+                        ? "ContactAttempt"
+                        : justIssuedToken
+                            ? "TokenIssued"
+                            : "Updated";
+                    await _appointmentLogService.LogAsync(appointmentResult.Id, actionType, appointmentScheduleRequestModel.EnteredBy,
+                        contactReasonId: appointmentScheduleRequestModel.ContactReasonId, remark: appointmentScheduleRequestModel.Remarks);
                 }
 
                 scope.Complete();
@@ -656,9 +675,102 @@ namespace AyuLanka.AMS.BusinessSevices
             return await _appointmentScheduleRepository.UpdateAppointmentScheduleAsync(AppointmentSchedule);
         }
 
-        public async Task DeleteAppointmentScheduleAsync(int id, int deletedByUserId, string remark)
+        public async Task DeleteAppointmentScheduleAsync(int id, int deletedByUserId, string remark, int contactReasonId)
         {
+            if (contactReasonId <= 0)
+                throw new ValidationException(
+                    new ValidationResult("Select a contact reason before deleting.", new[] { "contactReasonId" }), null, contactReasonId);
+
             await _appointmentScheduleRepository.DeleteAppointmentScheduleAsync(id, deletedByUserId, remark);
+            await _appointmentLogService.LogAsync(id, "Deleted", deletedByUserId, contactReasonId: contactReasonId, remark: remark);
+        }
+
+        public async Task<IEnumerable<AppointmentLog>> GetAppointmentLogsAsync(int id)
+        {
+            return await _appointmentLogService.GetForAppointmentAsync(id);
+        }
+
+        public async Task<AppointmentSchedule> RescheduleAppointmentAsync(int id, RescheduleAppointmentRequestModel request)
+        {
+            using (var scope = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
+            {
+                var original = await _appointmentScheduleRepository.GetAppointmentScheduleByIdAsync(id);
+                if (original == null)
+                    throw new InvalidOperationException("Appointment not found.");
+                if (original.ChitNo != null)
+                    throw new InvalidOperationException("This appointment's token has already been issued and can no longer be rescheduled.");
+
+                // Free the original slot first (same mechanism as a normal delete) so that, on a same-day
+                // reschedule, the clash checks below don't see the original's own still-live booking as a
+                // conflict against itself. A later failure here rolls this back too (same TransactionScope).
+                await _appointmentScheduleRepository.DeleteAppointmentScheduleAsync(
+                    original.Id, request.PerformedBy, $"Rescheduled to Token {request.TokenNo} on {request.ScheduleDate:yyyy-MM-dd}");
+
+                var rescheduleRequest = new AppointmentScheduleRequestModel
+                {
+                    Id = 0,
+                    ScheduleDate = request.ScheduleDate,
+                    FromTime = request.FromTime,
+                    ToTime = request.ToTime,
+                    CompanyId = original.CompanyId,
+                    DoctorSessionId = original.DoctorSessionId,
+                };
+
+                EnsureTimesWithinWorkingHours(rescheduleRequest, null);
+
+                if (original.EmployeeId.HasValue)
+                    await EnsureEmployeeIsFreeAsync(rescheduleRequest, original.EmployeeId.Value, "employeeId");
+                if (original.SecondaryEmployeeId.HasValue)
+                    await EnsureEmployeeIsFreeAsync(rescheduleRequest, original.SecondaryEmployeeId.Value, "secondaryEmployeeId");
+
+                if (await _appointmentScheduleRepository.IsTokenExistsAsync(request.TokenNo, request.ScheduleDate, original.CompanyId, original.DoctorSessionId))
+                    throw new InvalidOperationException($"Token number {request.TokenNo} already exists for the selected date.");
+
+                var newAppointment = new AppointmentSchedule
+                {
+                    CustomerId = original.CustomerId,
+                    CustomerName = original.CustomerName,
+                    ContactNo = original.ContactNo,
+                    EmployeeId = original.EmployeeId,
+                    SecondaryEmployeeId = original.SecondaryEmployeeId,
+                    DoctorEmployeeId = original.DoctorEmployeeId,
+                    ScheduleDate = request.ScheduleDate,
+                    LocationId = original.LocationId,
+                    FromTime = request.FromTime,
+                    ToTime = request.ToTime,
+                    EnteredBy = request.PerformedBy,
+                    EnteredDate = DateTime.Now,
+                    TokenNo = request.TokenNo,
+                    TokenIssueTime = DateTime.Now,
+                    MainTreatmentArea = original.MainTreatmentArea,
+                    CompanyId = original.CompanyId,
+                    DoctorSessionId = original.DoctorSessionId,
+                    RescheduledFromAppointmentScheduleId = original.Id,
+                };
+
+                var createdAppointment = await _appointmentScheduleRepository.AddAppointmentScheduleAsync(newAppointment);
+
+                foreach (var treatment in original.AppointmentTreatments ?? Enumerable.Empty<AppoinmentTreatment>())
+                {
+                    await _appoinmentTreatmentRepository.AddAppointmentTreatmentAsync(new AppoinmentTreatment
+                    {
+                        AppoinmentId = createdAppointment.Id,
+                        TreatmentTypeId = treatment.TreatmentTypeId,
+                    });
+                }
+
+                // Frees the original token for rebooking, same mechanism as a normal delete.
+                await _appointmentScheduleRepository.DeleteAppointmentScheduleAsync(
+                    original.Id, request.PerformedBy, $"Rescheduled to Token {request.TokenNo} on {request.ScheduleDate:yyyy-MM-dd}");
+
+                await _appointmentLogService.LogAsync(original.Id, "Rescheduled", request.PerformedBy,
+                    contactReasonId: request.ContactReasonId, remark: request.Remark,
+                    relatedAppointmentScheduleId: createdAppointment.Id, relatedTokenNo: createdAppointment.TokenNo,
+                    relatedScheduleDate: createdAppointment.ScheduleDate);
+
+                scope.Complete();
+                return createdAppointment;
+            }
         }
 
         public async Task<bool> IsTokenExistsAsync(int tokenNo, DateTime scheduleDate, int companyId, int? doctorSessionId, int? excludeAppointmentId = null)
