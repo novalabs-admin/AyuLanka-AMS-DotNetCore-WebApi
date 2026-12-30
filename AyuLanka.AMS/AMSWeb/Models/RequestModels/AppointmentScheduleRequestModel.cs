@@ -24,6 +24,8 @@ namespace AyuLanka.AMS.AMSWeb.Models.RequestModels
         public bool IsTokenIssued { get; set; }
         public DateTime TokenIssueTime { get; set; }
         public string? Remarks { get; set; }
+        // Optional: set when this save is recording the outcome of a patient-contact call.
+        public int? ContactReasonId { get; set; }
         public int? LocationId { get; set; }
         public int? MainTreatmentArea { get; set; }
         public bool? IsNeededToFollowUp { get; set; }

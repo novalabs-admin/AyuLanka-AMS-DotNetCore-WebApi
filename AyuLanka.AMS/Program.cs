@@ -51,6 +51,10 @@ builder.Services.AddScoped<ITreatmentLocationRepository, TreatmentLocationReposi
 builder.Services.AddScoped<ITreatmentLocationService, TreatmentLocationService>();
 builder.Services.AddScoped<IAppointmentScheduleRepository, AppointmentScheduleRepository>();
 builder.Services.AddScoped<IAppointmentScheduleService, AppointmentScheduleService>();
+builder.Services.AddScoped<IAppointmentContactReasonRepository, AppointmentContactReasonRepository>();
+builder.Services.AddScoped<IAppointmentContactReasonService, AppointmentContactReasonService>();
+builder.Services.AddScoped<IAppointmentLogRepository, AppointmentLogRepository>();
+builder.Services.AddScoped<IAppointmentLogService, AppointmentLogService>();
 builder.Services.AddScoped<ILocationRepository, LocationRepository>();
 builder.Services.AddScoped<ILocationService, LocationService>();
 builder.Services.AddScoped<IStaffRosterService, StaffRosterService>();
