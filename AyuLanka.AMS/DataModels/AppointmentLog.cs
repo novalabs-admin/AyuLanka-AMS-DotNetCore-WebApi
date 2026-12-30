@@ -25,7 +25,8 @@ namespace AyuLanka.AMS.DataModels
         [NotMapped]
         public DateTime? FromScheduleDate => AppointmentSchedule?.ScheduleDate;
 
-        // "Created" | "Updated" | "ContactAttempt" | "TokenIssued" | "Rescheduled" | "Deleted"
+        // "Created" | "Updated" | "ContactAttempt" | "TokenIssued" | "Rescheduled" | "Deleted" | "EmployeeAssigned" | "EmployeeDetached"
+        // | "SecondaryEmployeeAssigned" | "ActualTimeRecorded" | "SecondaryActualTimeRecorded" | "RoomChanged"
         [Required]
         [MaxLength(30)]
         public string ActionType { get; set; }

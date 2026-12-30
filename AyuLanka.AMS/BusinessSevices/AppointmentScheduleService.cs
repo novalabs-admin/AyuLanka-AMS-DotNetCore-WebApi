@@ -532,6 +532,13 @@ namespace AyuLanka.AMS.BusinessSevices
                 {
                     var existingAppointment = await _appointmentScheduleRepository.GetAppointmentScheduleByIdAsync(appointmentScheduleRequestModel.Id);
                     var hadChitNoBefore = existingAppointment.ChitNo != null;
+                    var previousEmployeeId = existingAppointment.EmployeeId;
+                    var previousSecondaryEmployeeId = existingAppointment.SecondaryEmployeeId;
+                    var previousActualFromTime = existingAppointment.ActualFromTime;
+                    var previousActualToTime = existingAppointment.ActualToTime;
+                    var previousActualFromTimeSecond = existingAppointment.ActualFromTimeSecond;
+                    var previousActualToTimeSecond = existingAppointment.ActualToTimeSecond;
+                    var previousLocationId = existingAppointment.LocationId;
 
                     int location_id;
                     if (appointmentScheduleRequestModel.MainTreatmentArea.HasValue)
@@ -655,13 +662,78 @@ namespace AyuLanka.AMS.BusinessSevices
 
                     // One log row per save: most specific applicable category, never more than one.
                     var justIssuedToken = !hadChitNoBefore && appointmentResult.ChitNo != null;
+                    var employeeJustAssigned = previousEmployeeId == null && existingAppointment.EmployeeId != null;
+                    var employeeJustDetached = previousEmployeeId != null && existingAppointment.EmployeeId == null;
+                    var roomJustChanged = previousLocationId != null && existingAppointment.LocationId != null
+                        && previousLocationId != existingAppointment.LocationId;
+                    var secondaryEmployeeJustAssigned = previousSecondaryEmployeeId == null && existingAppointment.SecondaryEmployeeId != null;
+                    var secondaryActualTimeJustRecorded =
+                        (previousActualFromTimeSecond == null && existingAppointment.ActualFromTimeSecond != null) ||
+                        (previousActualToTimeSecond == null && existingAppointment.ActualToTimeSecond != null);
+                    var actualTimeJustRecorded =
+                        (previousActualFromTime == null && existingAppointment.ActualFromTime != null) ||
+                        (previousActualToTime == null && existingAppointment.ActualToTime != null);
+
                     var actionType = appointmentScheduleRequestModel.ContactReasonId.HasValue
                         ? "ContactAttempt"
                         : justIssuedToken
                             ? "TokenIssued"
-                            : "Updated";
+                            : employeeJustAssigned
+                                ? "EmployeeAssigned"
+                                : employeeJustDetached
+                                    ? "EmployeeDetached"
+                                    : roomJustChanged
+                                        ? "RoomChanged"
+                                        : secondaryEmployeeJustAssigned
+                                            ? "SecondaryEmployeeAssigned"
+                                            : secondaryActualTimeJustRecorded
+                                                ? "SecondaryActualTimeRecorded"
+                                                : actualTimeJustRecorded
+                                                    ? "ActualTimeRecorded"
+                                                    : "Updated";
+
+                    static string FormatTime(TimeSpan t) => DateTime.Today.Add(t).ToString("h:mm tt");
+
+                    string? actionRemark = null;
+                    if (employeeJustAssigned || employeeJustDetached)
+                    {
+                        var changedEmployee = await _employeeRepository.GetEmployeeByIdAsync(
+                            employeeJustAssigned ? existingAppointment.EmployeeId!.Value : previousEmployeeId!.Value);
+                        actionRemark = changedEmployee?.CallingName ?? changedEmployee?.Username ?? changedEmployee?.FullName ?? "Someone";
+                    }
+                    else if (secondaryEmployeeJustAssigned)
+                    {
+                        var changedEmployee = await _employeeRepository.GetEmployeeByIdAsync(existingAppointment.SecondaryEmployeeId!.Value);
+                        actionRemark = changedEmployee?.CallingName ?? changedEmployee?.Username ?? changedEmployee?.FullName ?? "Someone";
+                    }
+                    else if (roomJustChanged)
+                    {
+                        actionRemark = locationSub?.Name;
+                    }
+                    else if (secondaryActualTimeJustRecorded)
+                    {
+                        actionRemark = string.Join(", ", new[]
+                        {
+                            previousActualFromTimeSecond == null && existingAppointment.ActualFromTimeSecond != null
+                                ? $"Start {FormatTime(existingAppointment.ActualFromTimeSecond.Value)}" : null,
+                            previousActualToTimeSecond == null && existingAppointment.ActualToTimeSecond != null
+                                ? $"End {FormatTime(existingAppointment.ActualToTimeSecond.Value)}" : null,
+                        }.Where(s => s != null));
+                    }
+                    else if (actualTimeJustRecorded)
+                    {
+                        actionRemark = string.Join(", ", new[]
+                        {
+                            previousActualFromTime == null && existingAppointment.ActualFromTime != null
+                                ? $"Start {FormatTime(existingAppointment.ActualFromTime.Value)}" : null,
+                            previousActualToTime == null && existingAppointment.ActualToTime != null
+                                ? $"End {FormatTime(existingAppointment.ActualToTime.Value)}" : null,
+                        }.Where(s => s != null));
+                    }
+
                     await _appointmentLogService.LogAsync(appointmentResult.Id, actionType, appointmentScheduleRequestModel.EnteredBy,
-                        contactReasonId: appointmentScheduleRequestModel.ContactReasonId, remark: appointmentScheduleRequestModel.Remarks);
+                        contactReasonId: appointmentScheduleRequestModel.ContactReasonId,
+                        remark: actionRemark ?? appointmentScheduleRequestModel.Remarks);
                 }
 
                 scope.Complete();
