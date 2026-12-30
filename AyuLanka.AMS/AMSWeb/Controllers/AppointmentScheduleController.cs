@@ -227,7 +227,7 @@ namespace AyuLanka.AMS.AMSWeb.Controllers
             return Ok(result);
         }
 
-        [HttpGet("{id}")]
+        [HttpGet("{id:int}")]
         public async Task<ActionResult<AppointmentSchedule>> GetAppointmentScheduleById(int id)
         {
             var AppointmentSchedule = await _appointmentScheduleService.GetAppointmentScheduleByIdAsync(id);
@@ -315,6 +315,12 @@ namespace AyuLanka.AMS.AMSWeb.Controllers
         public async Task<ActionResult<IEnumerable<AppointmentLog>>> GetAppointmentLogs(int id)
         {
             return Ok(await _appointmentScheduleService.GetAppointmentLogsAsync(id));
+        }
+
+        [HttpGet("LogsByDateRange")]
+        public async Task<ActionResult<IEnumerable<AppointmentLog>>> GetAppointmentLogsByDateRange([FromQuery] DateTime startDate, [FromQuery] DateTime endDate, [FromQuery] int? companyId = null)
+        {
+            return Ok(await _appointmentScheduleService.GetAppointmentLogsByDateRangeAsync(startDate, endDate, companyId));
         }
 
         [HttpPost("{id}/reschedule")]

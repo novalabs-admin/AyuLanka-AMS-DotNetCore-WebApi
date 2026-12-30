@@ -762,6 +762,11 @@ namespace AyuLanka.AMS.BusinessSevices
             return await _appointmentLogService.GetForAppointmentAsync(id);
         }
 
+        public async Task<IEnumerable<AppointmentLog>> GetAppointmentLogsByDateRangeAsync(DateTime startDate, DateTime endDate, int? companyId = null)
+        {
+            return await _appointmentLogService.GetByDateRangeAsync(startDate, endDate, companyId);
+        }
+
         public async Task<AppointmentSchedule> RescheduleAppointmentAsync(int id, RescheduleAppointmentRequestModel request)
         {
             using (var scope = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))

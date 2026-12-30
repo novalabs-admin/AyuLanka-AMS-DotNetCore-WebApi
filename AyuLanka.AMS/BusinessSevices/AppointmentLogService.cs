@@ -35,5 +35,10 @@ namespace AyuLanka.AMS.BusinessSevices
         {
             return await _appointmentLogRepository.GetForAppointmentAsync(appointmentScheduleId);
         }
+
+        public async Task<IEnumerable<AppointmentLog>> GetByDateRangeAsync(DateTime startDate, DateTime endDate, int? companyId = null)
+        {
+            return await _appointmentLogRepository.GetByDateRangeAsync(startDate, endDate, companyId);
+        }
     }
 }

@@ -36,5 +36,6 @@ namespace AyuLanka.AMS.BusinessSevices.Contracts
         Task<IEnumerable<AppointmentReportDto>> GetUnlinkedAppointmentsAsync(DateTime startDate, DateTime endDate, int? companyId = null);
         Task<AppointmentSchedule> RescheduleAppointmentAsync(int id, RescheduleAppointmentRequestModel request);
         Task<IEnumerable<AppointmentLog>> GetAppointmentLogsAsync(int id);
+        Task<IEnumerable<AppointmentLog>> GetAppointmentLogsByDateRangeAsync(DateTime startDate, DateTime endDate, int? companyId = null);
     }
 }

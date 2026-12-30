@@ -38,6 +38,24 @@ namespace AyuLanka.AMS.Repositories
                 .ToListAsync();
         }
 
+        // For the date-range log report: every log entry in range, optionally scoped to a company via
+        // its appointment (AppointmentLog itself carries no CompanyId).
+        public async Task<IEnumerable<AppointmentLog>> GetByDateRangeAsync(DateTime startDate, DateTime endDate, int? companyId = null)
+        {
+            var query = _context.AppointmentLogs
+                        .Include(l => l.PerformedByEmployee)
+                        .Include(l => l.ContactReason)
+                        .Include(l => l.AppointmentSchedule)
+                        .Where(l => l.PerformedDate >= startDate.Date && l.PerformedDate < endDate.Date.AddDays(1))
+                        .AsQueryable();
+            if (companyId.HasValue)
+                query = query.Where(l => l.AppointmentSchedule != null && l.AppointmentSchedule.CompanyId == companyId.Value);
+            return await query
+                        .OrderBy(l => l.PerformedDate)
+                        .AsNoTracking()
+                        .ToListAsync();
+        }
+
         // Walks RescheduledFromAppointmentScheduleId both backward (this appointment's own predecessors)
         // and forward (any appointment naming one of these as its predecessor), breadth-first, until no
         // further links turn up. Includes soft-deleted rows, since a rescheduled-away appointment is one.

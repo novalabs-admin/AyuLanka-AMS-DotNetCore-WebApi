@@ -9,5 +9,6 @@ namespace AyuLanka.AMS.BusinessSevices.Contracts
             DateTime? relatedScheduleDate = null);
 
         Task<IEnumerable<AppointmentLog>> GetForAppointmentAsync(int appointmentScheduleId);
+        Task<IEnumerable<AppointmentLog>> GetByDateRangeAsync(DateTime startDate, DateTime endDate, int? companyId = null);
     }
 }

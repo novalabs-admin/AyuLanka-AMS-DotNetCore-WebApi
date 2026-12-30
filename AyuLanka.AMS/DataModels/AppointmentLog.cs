@@ -25,6 +25,10 @@ namespace AyuLanka.AMS.DataModels
         [NotMapped]
         public DateTime? FromScheduleDate => AppointmentSchedule?.ScheduleDate;
 
+        // For the cross-appointment date-range log report, where the appointment isn't otherwise in context.
+        [NotMapped]
+        public string? FromCustomerName => AppointmentSchedule?.CustomerName;
+
         // "Created" | "Updated" | "ContactAttempt" | "TokenIssued" | "Rescheduled" | "Deleted" | "EmployeeAssigned" | "EmployeeDetached"
         // | "SecondaryEmployeeAssigned" | "ActualTimeRecorded" | "SecondaryActualTimeRecorded" | "RoomChanged"
         [Required]

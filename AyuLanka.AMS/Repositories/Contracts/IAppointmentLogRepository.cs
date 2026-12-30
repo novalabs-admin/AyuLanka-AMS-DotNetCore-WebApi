@@ -6,5 +6,6 @@ namespace AyuLanka.AMS.Repositories.Contracts
     {
         Task<AppointmentLog> AddAsync(AppointmentLog log);
         Task<IEnumerable<AppointmentLog>> GetForAppointmentAsync(int appointmentScheduleId);
+        Task<IEnumerable<AppointmentLog>> GetByDateRangeAsync(DateTime startDate, DateTime endDate, int? companyId = null);
     }
 }
