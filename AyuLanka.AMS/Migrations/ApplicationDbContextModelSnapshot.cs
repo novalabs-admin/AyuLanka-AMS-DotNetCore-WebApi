@@ -45,131 +45,6 @@ namespace AyuLanka.AMS.Migrations
                     b.ToTable("AppoinmentTreatments");
                 });
 
-            modelBuilder.Entity("AyuLanka.AMS.DataModels.AppointmentContactReason", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("bit");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("AppointmentContactReasons");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            IsActive = true,
-                            Name = "Appointment Confirmed"
-                        },
-                        new
-                        {
-                            Id = 2,
-                            IsActive = true,
-                            Name = "No Answer"
-                        },
-                        new
-                        {
-                            Id = 3,
-                            IsActive = true,
-                            Name = "Awaiting Patient Callback"
-                        },
-                        new
-                        {
-                            Id = 4,
-                            IsActive = true,
-                            Name = "Rescheduled by Patient"
-                        },
-                        new
-                        {
-                            Id = 5,
-                            IsActive = true,
-                            Name = "Rescheduled by Hospital"
-                        },
-                        new
-                        {
-                            Id = 6,
-                            IsActive = true,
-                            Name = "Cancelled by Patient"
-                        },
-                        new
-                        {
-                            Id = 7,
-                            IsActive = true,
-                            Name = "Voicemail / Message Left"
-                        },
-                        new
-                        {
-                            Id = 8,
-                            IsActive = true,
-                            Name = "Invalid Contact Number"
-                        },
-                        new
-                        {
-                            Id = 9,
-                            IsActive = true,
-                            Name = "Wrong Number"
-                        });
-                });
-
-            modelBuilder.Entity("AyuLanka.AMS.DataModels.AppointmentLog", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("ActionType")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
-
-                    b.Property<int>("AppointmentScheduleId")
-                        .HasColumnType("int");
-
-                    b.Property<int?>("ContactReasonId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("PerformedBy")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime>("PerformedDate")
-                        .HasColumnType("datetime2");
-
-                    b.Property<int?>("RelatedAppointmentScheduleId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime?>("RelatedScheduleDate")
-                        .HasColumnType("datetime2");
-
-                    b.Property<int?>("RelatedTokenNo")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Remark")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("AppointmentScheduleId");
-
-                    b.HasIndex("ContactReasonId");
-
-                    b.HasIndex("PerformedBy");
-
-                    b.ToTable("AppointmentLogs");
-                });
-
             modelBuilder.Entity("AyuLanka.AMS.DataModels.AppointmentSchedule", b =>
                 {
                     b.Property<int>("Id")
@@ -254,9 +129,6 @@ namespace AyuLanka.AMS.Migrations
                     b.Property<string>("Remarks")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<int?>("RescheduledFromAppointmentScheduleId")
-                        .HasColumnType("int");
-
                     b.Property<DateTime>("ScheduleDate")
                         .HasColumnType("datetime2");
 
@@ -295,8 +167,6 @@ namespace AyuLanka.AMS.Migrations
                     b.HasIndex("LocationId");
 
                     b.HasIndex("ParentAppointmentScheduleId");
-
-                    b.HasIndex("RescheduledFromAppointmentScheduleId");
 
                     b.HasIndex("SecondaryEmployeeId");
 
@@ -995,31 +865,6 @@ namespace AyuLanka.AMS.Migrations
                     b.Navigation("TreatmentType");
                 });
 
-            modelBuilder.Entity("AyuLanka.AMS.DataModels.AppointmentLog", b =>
-                {
-                    b.HasOne("AyuLanka.AMS.DataModels.AppointmentSchedule", "AppointmentSchedule")
-                        .WithMany()
-                        .HasForeignKey("AppointmentScheduleId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("AyuLanka.AMS.DataModels.AppointmentContactReason", "ContactReason")
-                        .WithMany()
-                        .HasForeignKey("ContactReasonId");
-
-                    b.HasOne("AyuLanka.AMS.DataModels.Employee", "PerformedByEmployee")
-                        .WithMany()
-                        .HasForeignKey("PerformedBy")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("AppointmentSchedule");
-
-                    b.Navigation("ContactReason");
-
-                    b.Navigation("PerformedByEmployee");
-                });
-
             modelBuilder.Entity("AyuLanka.AMS.DataModels.AppointmentSchedule", b =>
                 {
                     b.HasOne("AyuLanka.AMS.DataModels.Company", "Company")
@@ -1057,13 +902,7 @@ namespace AyuLanka.AMS.Migrations
 
                     b.HasOne("AyuLanka.AMS.DataModels.AppointmentSchedule", "ParentAppointmentSchedule")
                         .WithMany("ChildAppointments")
-                        .HasForeignKey("ParentAppointmentScheduleId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.HasOne("AyuLanka.AMS.DataModels.AppointmentSchedule", "RescheduledFromAppointmentSchedule")
-                        .WithMany()
-                        .HasForeignKey("RescheduledFromAppointmentScheduleId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .HasForeignKey("ParentAppointmentScheduleId");
 
                     b.HasOne("AyuLanka.AMS.DataModels.Employee", "SecondaryEmployee")
                         .WithMany()
@@ -1088,8 +927,6 @@ namespace AyuLanka.AMS.Migrations
                     b.Navigation("Location");
 
                     b.Navigation("ParentAppointmentSchedule");
-
-                    b.Navigation("RescheduledFromAppointmentSchedule");
 
                     b.Navigation("SecondaryEmployee");
 

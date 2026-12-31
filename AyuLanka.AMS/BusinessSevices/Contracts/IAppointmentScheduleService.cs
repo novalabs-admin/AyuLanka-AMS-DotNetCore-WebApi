@@ -24,7 +24,7 @@ namespace AyuLanka.AMS.BusinessSevices.Contracts
         Task<IEnumerable<AppointmentSchedule?>> GetAllPreScheduledAppointmentAsync(DateTime startDate, DateTime endDate, int? companyId = null);
         Task<AppointmentSchedule> AddAppointmentScheduleAsync(AppointmentScheduleRequestModel appointmentScheduleRequestModel);
         Task<AppointmentSchedule> UpdateAppointmentScheduleAsync(AppointmentSchedule appointmentScheduleRequestModel);
-        Task DeleteAppointmentScheduleAsync(int id, int deletedByUserId, string remark, int contactReasonId);
+        Task DeleteAppointmentScheduleAsync(int id, int deletedByUserId, string remark);
         Task<IEnumerable<object>> SearchPatientsAsync(string keyword, string? companyCode = null);
         Task<IEnumerable<AppointmentSchedule?>> GetCustomerDetailsByIdAsync(int customerId);
         Task<object> CreateCustomerAsync(CreateCustomerRequest request);
@@ -34,8 +34,5 @@ namespace AyuLanka.AMS.BusinessSevices.Contracts
         Task<IEnumerable<DailyPatientCountDto>> GetDailyPatientCountsAsync(DateTime startDate, DateTime endDate, string companyCode);
         Task<IEnumerable<AppointmentReportDto>> GetAppointmentReportAsync(DateTime startDate, DateTime endDate, int? companyId = null);
         Task<IEnumerable<AppointmentReportDto>> GetUnlinkedAppointmentsAsync(DateTime startDate, DateTime endDate, int? companyId = null);
-        Task<AppointmentSchedule> RescheduleAppointmentAsync(int id, RescheduleAppointmentRequestModel request);
-        Task<IEnumerable<AppointmentLog>> GetAppointmentLogsAsync(int id);
-        Task<IEnumerable<AppointmentLog>> GetAppointmentLogsByDateRangeAsync(DateTime startDate, DateTime endDate, int? companyId = null);
     }
 }

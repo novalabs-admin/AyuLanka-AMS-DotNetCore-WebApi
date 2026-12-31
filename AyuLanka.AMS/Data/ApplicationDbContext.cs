@@ -28,8 +28,6 @@ namespace AyuLanka.AMS.Data
         public DbSet<LocationType> LocationTypes { get; set; }
         public DbSet<Company> Companies { get; set; }
         public DbSet<DoctorSession> DoctorSessions { get; set; }
-        public DbSet<AppointmentContactReason> AppointmentContactReasons { get; set; }
-        public DbSet<AppointmentLog> AppointmentLogs { get; set; }
 
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
             : base(options)
@@ -107,26 +105,6 @@ namespace AyuLanka.AMS.Data
                 .HasForeignKey(a => a.DoctorSessionId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            modelBuilder.Entity<AppointmentLog>()
-                .HasOne(l => l.PerformedByEmployee)
-                .WithMany()
-                .HasForeignKey(l => l.PerformedBy)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            // Two nullable self-references on AppointmentSchedule now (Parent/Child for follow-ups,
-            // RescheduledFrom for reschedules) — convention can no longer pair them up on its own.
-            modelBuilder.Entity<AppointmentSchedule>()
-                .HasOne(a => a.ParentAppointmentSchedule)
-                .WithMany(a => a.ChildAppointments)
-                .HasForeignKey(a => a.ParentAppointmentScheduleId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            modelBuilder.Entity<AppointmentSchedule>()
-                .HasOne(a => a.RescheduledFromAppointmentSchedule)
-                .WithMany()
-                .HasForeignKey(a => a.RescheduledFromAppointmentScheduleId)
-                .OnDelete(DeleteBehavior.Restrict);
-
             // DoctorSession FK relationships
             modelBuilder.Entity<DoctorSession>()
                 .HasOne(ds => ds.Company)
@@ -145,18 +123,6 @@ namespace AyuLanka.AMS.Data
                 .WithMany()
                 .HasForeignKey(ds => ds.CreatedBy)
                 .OnDelete(DeleteBehavior.Restrict);
-
-            modelBuilder.Entity<AppointmentContactReason>().HasData(
-                new AppointmentContactReason { Id = 1, Name = "Appointment Confirmed", IsActive = true },
-                new AppointmentContactReason { Id = 2, Name = "No Answer", IsActive = true },
-                new AppointmentContactReason { Id = 3, Name = "Awaiting Patient Callback", IsActive = true },
-                new AppointmentContactReason { Id = 4, Name = "Rescheduled by Patient", IsActive = true },
-                new AppointmentContactReason { Id = 5, Name = "Rescheduled by Hospital", IsActive = true },
-                new AppointmentContactReason { Id = 6, Name = "Cancelled by Patient", IsActive = true },
-                new AppointmentContactReason { Id = 7, Name = "Voicemail / Message Left", IsActive = true },
-                new AppointmentContactReason { Id = 8, Name = "Invalid Contact Number", IsActive = true },
-                new AppointmentContactReason { Id = 9, Name = "Wrong Number", IsActive = true }
-            );
         }
     }
 }

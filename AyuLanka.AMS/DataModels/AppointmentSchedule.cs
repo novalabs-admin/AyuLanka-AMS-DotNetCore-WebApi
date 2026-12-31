@@ -74,12 +74,6 @@ namespace AyuLanka.AMS.DataModels
 
         public ICollection<AppointmentSchedule>? ChildAppointments { get; set; }
 
-        // Set only on the new row created by rescheduling another appointment away.
-        public int? RescheduledFromAppointmentScheduleId { get; set; }
-
-        [ForeignKey(nameof(RescheduledFromAppointmentScheduleId))]
-        public AppointmentSchedule? RescheduledFromAppointmentSchedule { get; set; }
-
         [ForeignKey(nameof(EmployeeId))]
         public Employee? Employee { get; set; }
 
