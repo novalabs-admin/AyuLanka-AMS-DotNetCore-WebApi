@@ -33,6 +33,9 @@ namespace AyuLanka.AMS.AMSWeb.Models.RequestModels
         public int? DoctorSessionId { get; set; }
         // set once the user has read the booking warnings and chosen to save anyway
         public bool IgnoreWarnings { get; set; }
+        // Set by the schedulers only: there, an employee clash is a warning the caller already
+        // showed and let the user proceed past, not something the backend should still reject.
+        public bool AllowEmployeeClash { get; set; }
 
         public IEnumerable<AppoinmentTreatmentRequestModel> appoinmentTreatments { get; set; }
     }

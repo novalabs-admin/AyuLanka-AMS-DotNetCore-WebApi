@@ -421,15 +421,19 @@ namespace AyuLanka.AMS.BusinessSevices
                         : await _appointmentScheduleRepository.GetAppointmentScheduleByIdAsync(appointmentScheduleRequestModel.Id));
 
                 // No appointment, new or edited, may double-book an employee, as primary or secondary, against
-                // any other appointment's primary or secondary. Not overridable, unlike the warnings below (which
-                // only apply to a new next appointment); the schedulers' own frontend overlap checks stay as they
-                // are too, since those also cover the room and the employee's roster/shift, which this does not.
-                if (appointmentScheduleRequestModel.EmployeeId > 0)
-                    await EnsureEmployeeIsFreeAsync(appointmentScheduleRequestModel,
-                        appointmentScheduleRequestModel.EmployeeId.Value, "employeeId");
-                if (appointmentScheduleRequestModel.SecondaryEmployeeId > 0)
-                    await EnsureEmployeeIsFreeAsync(appointmentScheduleRequestModel,
-                        appointmentScheduleRequestModel.SecondaryEmployeeId.Value, "secondaryEmployeeId");
+                // any other appointment's primary or secondary. Not overridable from the Create/Edit Appointment
+                // and Next Appointment modals. The schedulers set AllowEmployeeClash instead: there, assigning a
+                // clashing employee is only ever a warning (shown client-side against the loaded calendar events),
+                // never a block, so this hard check is skipped for them.
+                if (!appointmentScheduleRequestModel.AllowEmployeeClash)
+                {
+                    if (appointmentScheduleRequestModel.EmployeeId > 0)
+                        await EnsureEmployeeIsFreeAsync(appointmentScheduleRequestModel,
+                            appointmentScheduleRequestModel.EmployeeId.Value, "employeeId");
+                    if (appointmentScheduleRequestModel.SecondaryEmployeeId > 0)
+                        await EnsureEmployeeIsFreeAsync(appointmentScheduleRequestModel,
+                            appointmentScheduleRequestModel.SecondaryEmployeeId.Value, "secondaryEmployeeId");
+                }
 
                 if (appointmentScheduleRequestModel.TokenNo.HasValue)
                 {
